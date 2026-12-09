@@ -101,5 +101,7 @@ if ! git diff --quiet project.yml 2>/dev/null; then
 fi
 
 # What's New row check (read-only; prints a draft INSERT when the row is missing).
+# Meow's public key lives in Info.plist, not Swift, so the helper cannot grep it.
+export RELEASE_NOTES_ANON_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPABASE_ANON_KEY' Meowdoku/App/Info.plist 2>/dev/null || true)"
 "$HOME/dev/AppShellKit/scripts/release-notes.sh" check meow "$NEW_VER" "$BUILD_NUMBER" || "$HOME/dev/AppShellKit/scripts/release-notes.sh" draft meow "$NEW_VER" "$BUILD_NUMBER" || true
 # ---------------------------------------------------------------------------------
