@@ -7,4 +7,4 @@ Her answers: #3 close as not applicable; #2 light fit pass; ship once at the end
 | meow | 1 | 1 reliability | fixed, closed | see git log "Fixes #1" | race UI messages not seen on screen; not run on a device |
 | meow | 2 | 2 Duo fit | fixed, closed | see git log "Fixes #2" | no Duo simulator or device check; menus not rendered; vertical rail unchecked |
 | meow | 3 | n/a | closed-cannot-fix (no sign-in or password exists) | none | |
-| meow | n/a | 3 What's New + ship | todo | | |
+| meow | n/a | 3 What's New + ship | in progress | | row not seen on screen |

@@ -1,9 +1,11 @@
 import SwiftUI
+import AppShellKit
 
 /// Cat piece style, feedback toggles, and lifetime stats.
 struct SettingsView: View {
     @ObservedObject private var profile = PlayerProfile.shared
     @State private var showGameCenter = false
+    @State private var releaseStore = MeowSupabase.releaseStore()
     @State private var players: [MeowPlayer] = []
     @State private var playersState: LoadState = .loading
     @AppStorage("meow_player_id") private var selectedID: String = ""
@@ -137,6 +139,11 @@ struct SettingsView: View {
                         .padding(.top, 4)
                     }
 
+                    section("About") {
+                        AboutReleasesRow(store: releaseStore, tint: .pink)
+                            .buttonStyle(CardLinkStyle())
+                    }
+
                     section("Credits") {
                         Text(MeowCredits.assets)
                             .font(.caption).foregroundStyle(MeowTheme.ink.opacity(0.7))
@@ -211,5 +218,22 @@ struct SettingsView: View {
             Text(value).foregroundStyle(MeowTheme.ink).bold()
         }
         .font(.subheadline)
+    }
+}
+
+/// Gives a `NavigationLink` inside a card what a `List` row would: full-width tap
+/// target and a trailing chevron, in the theme's ink rather than the link tint.
+private struct CardLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.bold())
+                .foregroundStyle(MeowTheme.ink.opacity(0.4))
+        }
+        .foregroundStyle(MeowTheme.ink)
+        .contentShape(Rectangle())
+        .opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
