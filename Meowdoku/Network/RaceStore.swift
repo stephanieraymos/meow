@@ -39,7 +39,13 @@ final class RaceStore: ObservableObject {
     @Published var errorMessage: String?
     @Published var rematchOffered = false
     @Published var opponentWantsRematch = false
+    @Published var rematchError: String?
+    /// True while my result claim is on its way to the server.
+    @Published var confirming = false
 
+    private var rematchBusy = false
+    private var pendingClaim: PendingClaim?
+    private var resending = false
     private let realtime = MeowRealtime()
     private var backupPoll: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
@@ -164,6 +170,15 @@ final class RaceStore: ObservableObject {
                 beginCountdown()   // a rematch round started
                 return
             }
+            // A claim that never got through: adopt the server's verdict once
+            // it can be read.
+            if endReason == Self.unreachable, fresh.statusValue == .finished,
+               fresh.rematchRound == currentRound, let winner = fresh.winner {
+                settle(winner: winner, serverReason: fresh.endReason)
+            } else if endReason == Self.unreachable, let claim = pendingClaim,
+                      claim.isUndelivered(in: fresh) {
+                resend(claim)
+            }
             opponentWantsRematch = (fresh.rematchOffer == opponentName && !opponentName.isEmpty)
             if opponentWantsRematch, rematchOffered, let id = match?.id, myName < opponentName {
                 Task { [weak self] in await self?.applyRematch(round: fresh.rematchRound + 1, id: id) }
@@ -191,6 +206,9 @@ final class RaceStore: ObservableObject {
         claimed = false
         rematchOffered = false
         opponentWantsRematch = false
+        rematchError = nil
+        pendingClaim = nil
+        confirming = false
         countdownValue = 3
         phase = .countdown
 
@@ -237,23 +255,61 @@ final class RaceStore: ObservableObject {
     }
 
     private func declareWin() async {
-        guard let id = match?.id, !claimed else { return }
-        claimed = true
-        let won = (try? await MeowAPI.claimResult(
-            id: id, winnerName: myName, reason: "solved", aliveField: nil, alive: true)) ?? false
-        finish(iWon: won, reason: won ? "solved" : "opponent_solved")
-        if !won { session?.forceLose() }
+        await declare(winner: myName, reason: "solved", aliveField: nil, alive: true)
     }
 
     private func declareLoss() async {
-        guard let id = match?.id, !claimed else { return }
-        claimed = true
-        _ = try? await MeowAPI.claimResult(
-            id: id, winnerName: opponentName, reason: "mistake", aliveField: role, alive: false)
-        finish(iWon: false, reason: "mistake")
+        await declare(winner: opponentName, reason: "mistake", aliveField: role, alive: false)
     }
 
-    private func finish(iWon: Bool, reason: String) {
+    /// `endReason` when my claim couldn't be delivered; `iWon` stays nil.
+    static let unreachable = "unreachable"
+
+    private func declare(winner: String, reason: String, aliveField: PlayerRole?, alive: Bool) async {
+        guard let id = match?.id, !claimed else { return }
+        claimed = true
+        let claim = PendingClaim(id: id, round: currentRound, winner: winner, reason: reason,
+                                 aliveField: aliveField, alive: alive)
+        pendingClaim = claim
+        confirming = true
+        let result = await MeowAPI.settleResult(claim)
+        // We may have left the race while retrying.
+        guard match?.id == id, currentRound == claim.round, phase == .playing else { return }
+        confirming = false
+        if let result {
+            settle(winner: result.winner, serverReason: result.reason)
+        } else {
+            finish(iWon: nil, reason: Self.unreachable)
+        }
+    }
+
+    /// Deliver a claim that never got through, one attempt in flight at a time.
+    private func resend(_ claim: PendingClaim) {
+        guard !resending else { return }
+        resending = true
+        Task {
+            defer { resending = false }
+            guard let result = await MeowAPI.settleResult(claim),
+                  match?.id == claim.id, currentRound == claim.round,
+                  endReason == Self.unreachable else { return }
+            settle(winner: result.winner, serverReason: result.reason)
+        }
+    }
+
+    /// Finish from the server's verdict.
+    private func settle(winner: String, serverReason: String?) {
+        let won = winner == myName
+        let reason: String
+        switch serverReason {
+        case "forfeit": reason = "forfeit"
+        case "mistake": reason = won ? "opponent_mistake" : "mistake"
+        default:        reason = won ? "solved" : "opponent_solved"
+        }
+        if !won { session?.forceLose() }
+        finish(iWon: won, reason: reason)
+    }
+
+    private func finish(iWon: Bool?, reason: String) {
         countdownTask?.cancel()
         self.iWon = iWon
         self.endReason = reason
@@ -276,23 +332,42 @@ final class RaceStore: ObservableObject {
 
     /// Offer a rematch, or accept the opponent's standing offer.
     func rematch() {
-        guard let id = match?.id else { return }
+        guard let id = match?.id, !rematchBusy, endReason != Self.unreachable else { return }
+        rematchBusy = true
+        rematchError = nil
         Task {
-            guard let fresh = try? await MeowAPI.fetchMatch(id: id) else { return }
-            if fresh.rematchOffer == opponentName && !opponentName.isEmpty {
-                await applyRematch(round: fresh.rematchRound + 1, id: id)
-            } else {
-                try? await MeowAPI.offerRematch(id: id, name: myName)
-                rematchOffered = true
+            defer { rematchBusy = false }
+            do {
+                guard let fresh = try await MeowAPI.fetchMatch(id: id) else { throw MeowAPI.APIError.matchNotFound }
+                guard match?.id == id, phase == .finished else { return }
+                if fresh.rematchOffer == opponentName && !opponentName.isEmpty {
+                    await applyRematch(round: fresh.rematchRound + 1, id: id)
+                } else {
+                    try await MeowAPI.offerRematch(id: id, name: myName)
+                    if match?.id == id, phase == .finished { rematchOffered = true }
+                }
+            } catch {
+                rematchFailed(id: id)
             }
         }
     }
 
     private func applyRematch(round: Int, id: String) async {
-        if let started = try? await MeowAPI.applyRematch(id: id, newRound: round) {
+        do {
+            guard let started = try await MeowAPI.applyRematch(id: id, newRound: round) else {
+                throw MeowAPI.APIError.matchNotFound
+            }
+            guard match?.id == id else { return }
             match = started
             beginCountdown()
+        } catch {
+            rematchFailed(id: id)
         }
+    }
+
+    private func rematchFailed(id: String) {
+        guard match?.id == id, phase == .finished else { return }
+        rematchError = "Couldn't reach the server, so the rematch didn't go through."
     }
 
     // MARK: - Teardown
@@ -301,8 +376,9 @@ final class RaceStore: ObservableObject {
         // Best-effort forfeit if we bail mid-game.
         if phase == .playing, let id = match?.id, !claimed {
             claimed = true
-            let opp = opponentName, r = role
-            Task { _ = try? await MeowAPI.claimResult(id: id, winnerName: opp, reason: "forfeit", aliveField: r, alive: false) }
+            let claim = PendingClaim(id: id, round: currentRound, winner: opponentName, reason: "forfeit",
+                                     aliveField: role, alive: false)
+            Task { _ = await MeowAPI.settleResult(claim) }
         }
         reset()
     }
@@ -327,6 +403,9 @@ final class RaceStore: ObservableObject {
         errorMessage = nil
         rematchOffered = false
         opponentWantsRematch = false
+        rematchError = nil
+        pendingClaim = nil
+        confirming = false
         currentRound = 0
     }
 }

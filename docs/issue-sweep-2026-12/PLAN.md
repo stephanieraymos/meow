@@ -1,0 +1,10 @@
+# Meow issue sweep (2026-12)
+
+Her answers: #3 close as not applicable; #2 light fit pass; ship once at the end, with a What's New row.
+
+| Repo | # | Phase | Status | Commit | Unverified |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| meow | 1 | 1 reliability | fixed, closed | see git log "Fixes #1" | race UI messages not seen on screen; not run on a device |
+| meow | 2 | 2 Duo fit | todo | | |
+| meow | 3 | n/a | closed-cannot-fix (no sign-in or password exists) | none | |
+| meow | n/a | 3 What's New + ship | todo | | |

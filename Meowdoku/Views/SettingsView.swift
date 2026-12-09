@@ -148,17 +148,19 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard players.isEmpty else { return }
-            playersState = .loading
-            do {
-                players = try await MeowAPI.fetchPlayers()
-                playersState = .loaded
-            } catch {
-                playersState = .failed
-            }
-        }
+        .task { await loadPlayers() }
         .sheet(isPresented: $showGameCenter) { GameCenterDashboard().ignoresSafeArea() }
+    }
+
+    private func loadPlayers() async {
+        guard players.isEmpty else { return }
+        playersState = .loading
+        do {
+            players = try await MeowAPI.fetchPlayers()
+            playersState = .loaded
+        } catch {
+            playersState = .failed
+        }
     }
 
     /// Never leave the picker blank without saying why it's blank.
@@ -171,8 +173,10 @@ struct SettingsView: View {
                 Text("Loading players…").font(.caption).foregroundStyle(caption)
             }
         case .failed:
-            Text("Couldn't reach the server, so there's nobody to pick yet. Check your connection and reopen Settings — you can still play offline.")
+            Text("Couldn't reach the server, so there's nobody to pick yet. Check your connection — you can still play offline.")
                 .font(.caption).foregroundStyle(caption)
+            Button("Try again") { Task { await loadPlayers() } }
+                .font(.caption.bold()).tint(.pink)
         case .loaded where players.isEmpty:
             Text("No players have been set up for this game yet, so there's nobody to pick.")
                 .font(.caption).foregroundStyle(caption)

@@ -8,6 +8,7 @@ struct RaceLobbyView: View {
     @AppStorage("meow_player_name") private var playerName: String = ""
     @AppStorage("meow_player_id") private var selectedID: String = ""
     @State private var players: [MeowPlayer] = []
+    @State private var playersFailed = false
     @State private var joinCode = ""
     @State private var difficulty: Difficulty = .normal
     @State private var autoJoined = false
@@ -27,7 +28,7 @@ struct RaceLobbyView: View {
             }
         }
         .task {
-            if players.isEmpty { players = (try? await MeowAPI.fetchPlayers()) ?? [] }
+            await loadPlayers()
             // Arrived via an invite link: pre-fill the code and, if we already
             // know who this player is, join straight away.
             if let code = initialCode, !code.isEmpty, joinCode.isEmpty {
@@ -38,6 +39,13 @@ struct RaceLobbyView: View {
                 }
             }
         }
+    }
+
+    private func loadPlayers() async {
+        guard players.isEmpty else { return }
+        playersFailed = false
+        do { players = try await MeowAPI.fetchPlayers() }
+        catch { playersFailed = true }
     }
 
     // MARK: Create / Join form
@@ -122,7 +130,14 @@ struct RaceLobbyView: View {
     }
 
     @ViewBuilder private var playerPicker: some View {
-        if !players.isEmpty {
+        if playersFailed {
+            VStack(spacing: 6) {
+                Text("Couldn't load the player list. Check your connection.")
+                    .font(.footnote).foregroundStyle(MeowTheme.ink.opacity(0.8))
+                Button("Try again") { Task { await loadPlayers() } }
+                    .font(.footnote.bold()).tint(.pink)
+            }
+        } else if !players.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Who's playing?").font(.subheadline).foregroundStyle(MeowTheme.ink.opacity(0.8))
                 ScrollView(.horizontal, showsIndicators: false) {

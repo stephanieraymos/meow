@@ -34,12 +34,14 @@ enum MeowAPI {
         method: String,
         query: [URLQueryItem] = [],
         body: [String: Any]? = nil,
-        prefer: String? = nil
+        prefer: String? = nil,
+        timeout: TimeInterval? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         var comps = URLComponents(url: MeowConfig.restURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query }
         var req = URLRequest(url: comps.url!)
         req.httpMethod = method
+        if let timeout { req.timeoutInterval = timeout }
         req.setValue(MeowConfig.anonKey, forHTTPHeaderField: "apikey")
         req.setValue("Bearer \(MeowConfig.anonKey)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -54,6 +56,12 @@ enum MeowAPI {
         return (data, http)
     }
 
+    private static func requireSuccess(_ http: HTTPURLResponse, _ data: Data) throws {
+        guard (200..<300).contains(http.statusCode) else {
+            throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+    }
+
     private static func decodeRows(_ data: Data) throws -> [Match] {
         do { return try decoder.decode([Match].self, from: data) }
         catch { throw APIError.decoding(String(describing: error)) }
@@ -66,7 +74,8 @@ enum MeowAPI {
         let (data, http) = try await request(
             path: "meow_players", method: "GET",
             query: [.init(name: "select", value: "id,name,avatar_url"),
-                    .init(name: "order", value: "sort,name")])
+                    .init(name: "order", value: "sort,name"),
+                    .init(name: "limit", value: "100")])
         guard http.statusCode == 200 else {
             throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
         }
@@ -149,11 +158,12 @@ enum MeowAPI {
         return try decodeRows(data).first
     }
 
-    static func fetchMatch(id: String) async throws -> Match? {
+    static func fetchMatch(id: String, timeout: TimeInterval? = nil) async throws -> Match? {
         let (data, http) = try await request(
             path: "meow_matches",
             method: "GET",
-            query: [.init(name: "id", value: "eq.\(id)"), .init(name: "limit", value: "1")]
+            query: [.init(name: "id", value: "eq.\(id)"), .init(name: "limit", value: "1")],
+            timeout: timeout
         )
         guard http.statusCode == 200 else {
             throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
@@ -164,19 +174,20 @@ enum MeowAPI {
     /// Push my current progress (cats correctly placed).
     static func updateProgress(id: String, role: PlayerRole, progress: Int) async throws {
         let field = role == .host ? "host_progress" : "guest_progress"
-        _ = try await request(
+        let (data, http) = try await request(
             path: "meow_matches",
             method: "PATCH",
             query: [.init(name: "id", value: "eq.\(id)")],
             body: [field: progress]
         )
+        try requireSuccess(http, data)
     }
 
     /// Atomically claim victory. Only the *first* writer succeeds because the
     /// filter requires `winner` to still be null. Returns true iff I won the race
     /// to finish; false means my opponent already ended it.
     @discardableResult
-    static func claimResult(id: String, winnerName: String, reason: String, aliveField: PlayerRole?, alive: Bool) async throws -> Bool {
+    static func claimResult(id: String, winnerName: String, reason: String, aliveField: PlayerRole?, alive: Bool, round: Int? = nil) async throws -> Bool {
         var body: [String: Any] = [
             "winner": winnerName,
             "status": "finished",
@@ -186,15 +197,19 @@ enum MeowAPI {
         if let aliveField {
             body[aliveField == .host ? "host_alive" : "guest_alive"] = alive
         }
+        var query: [URLQueryItem] = [
+            .init(name: "id", value: "eq.\(id)"),
+            .init(name: "winner", value: "is.null"),
+        ]
+        // A late re-send must never land on a rematch round.
+        if let round { query.append(.init(name: "rematch_round", value: "eq.\(round)")) }
         let (data, http) = try await request(
             path: "meow_matches",
             method: "PATCH",
-            query: [
-                .init(name: "id", value: "eq.\(id)"),
-                .init(name: "winner", value: "is.null"),
-            ],
+            query: query,
             body: body,
-            prefer: "return=representation"
+            prefer: "return=representation",
+            timeout: 10
         )
         guard http.statusCode == 200 else {
             throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
@@ -202,12 +217,34 @@ enum MeowAPI {
         return !(try decodeRows(data).isEmpty)
     }
 
+    /// `claimResult` with retries, returning what the server actually holds.
+    /// A refused claim is read back rather than assumed to be an opponent win:
+    /// the winner may be me (an earlier attempt landed but its reply was lost,
+    /// or the opponent slipped up first). nil means the server couldn't be reached.
+    static func settleResult(_ claim: PendingClaim,
+                             retryDelay: UInt64 = 1_000_000_000) async -> (winner: String, reason: String?)? {
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: retryDelay) }
+            do {
+                if try await claimResult(id: claim.id, winnerName: claim.winner, reason: claim.reason,
+                                         aliveField: claim.aliveField, alive: claim.alive, round: claim.round) {
+                    return (claim.winner, claim.reason)
+                }
+                if let match = try await fetchMatch(id: claim.id, timeout: 10), let winner = match.winner {
+                    return (winner, match.endReason)
+                }
+            } catch {}
+        }
+        return nil
+    }
+
     /// Offer a rematch (records who wants one).
     static func offerRematch(id: String, name: String) async throws {
-        _ = try await request(
+        let (data, http) = try await request(
             path: "meow_matches", method: "PATCH",
             query: [.init(name: "id", value: "eq.\(id)")],
             body: ["rematch_offer": name])
+        try requireSuccess(http, data)
     }
 
     /// Accept/apply a rematch: reset the match to a fresh round and start playing.
@@ -246,31 +283,45 @@ enum MeowAPI {
             throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
         }
         struct Row: Decodable { let data: ProgressSnapshot }
-        return (try? decoder.decode([Row].self, from: data))?.first?.data
+        // An unreadable row must throw: treating it as "no row" would let the
+        // caller overwrite it.
+        do { return try decoder.decode([Row].self, from: data).first?.data }
+        catch { throw APIError.decoding(String(describing: error)) }
     }
 
     static func pushProgress(playerId: String, snapshot: ProgressSnapshot) async throws {
         let snapData = try JSONEncoder().encode(snapshot)
         let snapObj = try JSONSerialization.jsonObject(with: snapData)
-        _ = try await request(
+        let (data, http) = try await request(
             path: "meow_progress", method: "POST",
             query: [.init(name: "on_conflict", value: "player_id")],
             body: ["player_id": playerId, "data": snapObj, "updated_at": iso8601Now()],
             prefer: "resolution=merge-duplicates")
+        try requireSuccess(http, data)
     }
 
-    /// Head-to-head wins between two players.
+    /// Head-to-head wins between two players, counted by the server so no result
+    /// rows are downloaded.
     static func fetchRivalry(a: String, b: String) async throws -> (aWins: Int, bWins: Int) {
+        async let aWins = countWins(of: a, between: a, and: b)
+        async let bWins = countWins(of: b, between: a, and: b)
+        return try await (aWins, bWins)
+    }
+
+    private static func countWins(of winner: String, between a: String, and b: String) async throws -> Int {
         let (data, http) = try await request(
-            path: "meow_results", method: "GET",
+            path: "meow_results", method: "HEAD",
             query: [.init(name: "select", value: "winner_id"),
-                    .init(name: "or", value: "(and(host_id.eq.\(a),guest_id.eq.\(b)),and(host_id.eq.\(b),guest_id.eq.\(a)))")])
-        guard http.statusCode == 200 else {
-            throw APIError.badResponse(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+                    .init(name: "winner_id", value: "eq.\(winner)"),
+                    .init(name: "or", value: "(and(host_id.eq.\(a),guest_id.eq.\(b)),and(host_id.eq.\(b),guest_id.eq.\(a)))")],
+            prefer: "count=exact")
+        try requireSuccess(http, data)
+        // Content-Range is "0-4/5", or "*/0" when nothing matches.
+        guard let range = http.value(forHTTPHeaderField: "Content-Range"),
+              let total = range.split(separator: "/").last.flatMap({ Int($0) }) else {
+            throw APIError.decoding("no row count")
         }
-        struct Row: Decodable { let winnerId: String? }
-        let rows = (try? decoder.decode([Row].self, from: data)) ?? []
-        return (rows.filter { $0.winnerId == a }.count, rows.filter { $0.winnerId == b }.count)
+        return total
     }
 
     // MARK: - Helpers

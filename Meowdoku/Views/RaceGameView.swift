@@ -29,6 +29,7 @@ struct RaceGameView: View {
             }
 
             if store.phase == .countdown { countdownOverlay }
+            if store.phase == .playing, store.confirming { confirmingOverlay }
             if store.phase == .finished { resultOverlay }
         }
     }
@@ -85,11 +86,19 @@ struct RaceGameView: View {
         }
     }
 
+    private var confirmingOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.5).ignoresSafeArea()
+            ProgressView("Confirming result…")
+                .tint(Color.white).foregroundStyle(Color.white)
+        }
+    }
+
     private var resultOverlay: some View {
         let won = store.iWon == true
         return ResultCard(
             won: won,
-            title: won ? "You win! 🏆" : "\(displayOpp) wins",
+            title: store.iWon == nil ? "Result not confirmed" : won ? "You win! 🏆" : "\(displayOpp) wins",
             subtitle: subtitle(won: won),
             accessory: AnyView(VStack(spacing: 10) { rivalryBadge; if let s = rematchStatus { s } }),
             buttons: rematchButtons
@@ -112,6 +121,10 @@ struct RaceGameView: View {
     }
 
     private var rematchStatus: AnyView? {
+        if let error = store.rematchError {
+            return AnyView(Label(error, systemImage: "wifi.exclamationmark")
+                .font(.footnote).foregroundStyle(MeowTheme.ink.opacity(0.85)))
+        }
         if store.rematchOffered {
             return AnyView(Label("Waiting for \(displayOpp) to accept…", systemImage: "hourglass")
                 .font(.footnote).foregroundStyle(MeowTheme.ink.opacity(0.85)))
@@ -125,8 +138,9 @@ struct RaceGameView: View {
 
     private var rematchButtons: [ResultButton] {
         var buttons: [ResultButton] = []
-        if !store.rematchOffered {
-            let title = store.opponentWantsRematch ? "Accept rematch" : "Rematch"
+        // No rematch until this race's result is on the server.
+        if store.endReason != RaceStore.unreachable, !store.rematchOffered || store.rematchError != nil {
+            let title = store.rematchError != nil ? "Try again" : store.opponentWantsRematch ? "Accept rematch" : "Rematch"
             buttons.append(ResultButton(title: title, style: .prominent, tint: .pink) { store.rematch() })
         }
         buttons.append(ResultButton(title: "Back to lobby", style: .bordered, tint: MeowTheme.ink) { store.reset() })
@@ -135,6 +149,8 @@ struct RaceGameView: View {
 
     private func subtitle(won: Bool) -> String {
         switch store.endReason {
+        case RaceStore.unreachable:
+            return "Couldn't reach the server, so this race's result isn't recorded yet."
         case "solved":            return "You placed every cat first."
         case "opponent_solved":   return "\(displayOpp) solved it a whisker sooner."
         case "mistake":           return "One wrong cat ended your run."

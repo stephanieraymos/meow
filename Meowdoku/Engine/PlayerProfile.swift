@@ -1,19 +1,5 @@
 import SwiftUI
 
-/// The syncable slice of progress (device settings like theme/palette stay local).
-struct ProgressSnapshot: Codable {
-    var levelStars: [Int: Int]
-    var levelBestTimes: [Int: Double]
-    var dailyStreak: Int
-    var dailyBestStreak: Int
-    var lastDailyKey: String?
-    var dailySolved: [String: Bool]
-    var timeAttackBest: [Int: Double]
-    var totalWins: Int
-    var totalGames: Int
-    var totalScore: Int
-}
-
 /// Local, persisted player state: campaign progress, daily streak, stats, and
 /// settings. Saved to UserDefaults as JSON, and (if a player identity is chosen)
 /// mirrored to Supabase so progress survives reinstalls and syncs across devices.
@@ -245,12 +231,17 @@ final class PlayerProfile: ObservableObject {
         data = d
     }
 
+    private lazy var progressSync = ProgressSync(
+        currentID: { [unowned self] in playerID },
+        fetch: { try await MeowAPI.fetchProgress(playerId: $0) },
+        merge: { [unowned self] in merge($0) },
+        snapshot: { [unowned self] in snapshot() },
+        push: { try await MeowAPI.pushProgress(playerId: $0, snapshot: $1) })
+
     /// Pull cloud progress, merge, then push the merged result. No-op without an
     /// identity. Safe to call often.
     func sync() async {
-        guard let pid = playerID else { return }
-        if let remote = try? await MeowAPI.fetchProgress(playerId: pid) { merge(remote) }
-        try? await MeowAPI.pushProgress(playerId: pid, snapshot: snapshot())
+        await progressSync.run()
     }
 
     func setIdentity(id: String, name: String) {

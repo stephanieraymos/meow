@@ -41,6 +41,21 @@ struct Match: Codable, Identifiable, Equatable {
     var currentSeed: UInt64 { seedForRound(rematchRound) }
 }
 
+/// A result claim, kept until the server has it.
+struct PendingClaim {
+    var id: String
+    var round: Int
+    var winner: String
+    var reason: String
+    var aliveField: PlayerRole?
+    var alive: Bool
+
+    /// The server can be read but still has no result for this claim's round.
+    func isUndelivered(in match: Match) -> Bool {
+        match.id == id && match.rematchRound == round && match.statusValue == .playing && match.winner == nil
+    }
+}
+
 /// Which side of a match the local player is on.
 enum PlayerRole { case host, guest }
 
