@@ -99,4 +99,7 @@ if ! git diff --quiet project.yml 2>/dev/null; then
     && echo "▶  Committed version bump → v${NEW_VER}" \
     || echo "⚠️  Couldn't commit the version bump — commit project.yml manually."
 fi
+
+# What's New row check (read-only; prints a draft INSERT when the row is missing).
+"$HOME/dev/AppShellKit/scripts/release-notes.sh" check meow "$NEW_VER" "$BUILD_NUMBER" || "$HOME/dev/AppShellKit/scripts/release-notes.sh" draft meow "$NEW_VER" "$BUILD_NUMBER" || true
 # ---------------------------------------------------------------------------------
