@@ -44,6 +44,7 @@ struct HomeView: View {
                         }
                     }
                     .padding()
+                    .centeredColumn()
                 }
             }
             .toolbar {

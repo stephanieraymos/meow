@@ -144,6 +144,7 @@ struct SettingsView: View {
                     }
                 }
                 .padding()
+                .centeredColumn()
             }
         }
         .navigationTitle("Settings")

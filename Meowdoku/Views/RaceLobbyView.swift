@@ -125,6 +125,7 @@ struct RaceLobbyView: View {
                 }
             }
             .padding()
+            .centeredColumn()
         }
         .scrollDismissesKeyboard(.interactively)
     }

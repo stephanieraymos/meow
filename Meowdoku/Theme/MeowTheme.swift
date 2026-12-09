@@ -97,3 +97,11 @@ enum Difficulty: Int, CaseIterable, Identifiable {
     }
     var subtitle: String { "\(rawValue)×\(rawValue)" }
 }
+
+extension View {
+    /// Caps content to a readable column and centres it on wide canvases (iPad,
+    /// unfolded iPhone Duo). Narrower widths are unaffected.
+    func centeredColumn(maxWidth: CGFloat = 560) -> some View {
+        frame(maxWidth: maxWidth).frame(maxWidth: .infinity)
+    }
+}

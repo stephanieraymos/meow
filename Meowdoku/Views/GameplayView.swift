@@ -102,12 +102,14 @@ private struct GameBoardScreen: View {
                 statusRow
                 ruleCards
                 boardCard
+                    .layoutPriority(1)   // board takes the height before the spacer
                     .allowsHitTesting(session.activeHint == nil)
                 controls
                 Spacer(minLength: 0)
             }
             .padding(.horizontal)
             .padding(.top, 4)
+            .centeredColumn()
 
             if let hint = session.activeHint { hintPopover(hint) }
             if session.isOver { resultOverlay }
@@ -278,6 +280,7 @@ private struct GameBoardScreen: View {
             .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
             .padding(.horizontal, 18)
             .padding(.top, 96)
+            .centeredColumn()
             Spacer()
         }
         .transition(.opacity.combined(with: .move(edge: .top)))

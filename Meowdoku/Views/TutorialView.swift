@@ -35,10 +35,12 @@ struct TutorialView: View {
                           onDoubleTap: { r, c in placeIfTarget(r, c) },
                           onPaint: { _, _ in })
                     .padding(.horizontal, 8)
+                    .layoutPriority(1)   // board takes the height before the spacer
                 Spacer()
                 if session.isWon { doneButton } else { skipButton }
             }
             .padding()
+            .centeredColumn()
         }
     }
 

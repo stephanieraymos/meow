@@ -11,12 +11,14 @@ struct LevelSelectView: View {
             MeowTheme.backdrop.ignoresSafeArea()
             ScrollView {
                 header
+                    .centeredColumn(maxWidth: 460)
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(1...LevelCatalog.totalLevels, id: \.self) { level in
                         levelCell(level)
                     }
                 }
                 .padding()
+                .centeredColumn(maxWidth: 460)   // keeps the four columns near-square
             }
         }
         .navigationTitle("Levels")

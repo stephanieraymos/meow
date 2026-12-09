@@ -24,6 +24,7 @@ struct RaceGameView: View {
                         .font(.caption2).foregroundStyle(MeowTheme.ink.opacity(0.55))
                 }
                 .padding()
+                .centeredColumn()
             } else {
                 ProgressView().tint(MeowTheme.ink)
             }
