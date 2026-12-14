@@ -98,9 +98,12 @@ private struct GameBoardScreen: View {
     var body: some View {
         ZStack {
             VStack(spacing: 12) {
-                topBar
-                statusRow
-                ruleCards
+                // HUD chrome is capped below the accessibility sizes where it would
+                // starve the (size-proportional) board of height; the stat labels
+                // also shrink rather than clip.
+                topBar.dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                statusRow.dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                ruleCards.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 boardCard
                     .layoutPriority(1)   // board takes the height before the spacer
                     .allowsHitTesting(session.activeHint == nil)
@@ -153,12 +156,13 @@ private struct GameBoardScreen: View {
             roundButton("chevron.left") { requestExit() }
             Spacer()
             if case .level(let i) = mode.kind {
-                HStack(spacing: 36) {
+                HStack(spacing: 24) {
                     headerStat("Level", "\(i)")
                     headerStat("Score", "\(runningScore)")
                 }
             } else {
                 Text(mode.title).font(.title2.weight(.bold)).foregroundStyle(brand)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
             Spacer()
             roundButton("xmark") { requestExit() }
@@ -168,7 +172,9 @@ private struct GameBoardScreen: View {
     private func headerStat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 1) {
             Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(brand.opacity(0.75))
+                .lineLimit(1).minimumScaleFactor(0.6)
             Text(value).font(.title.weight(.heavy)).monospacedDigit().foregroundStyle(brand)
+                .lineLimit(1).minimumScaleFactor(0.5)
         }
     }
 

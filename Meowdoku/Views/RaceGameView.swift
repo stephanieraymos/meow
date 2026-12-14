@@ -73,13 +73,16 @@ struct RaceGameView: View {
 
     // MARK: Overlays
 
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 96
+
     private var countdownOverlay: some View {
         ZStack {
             Color.black.opacity(0.5).ignoresSafeArea()
             VStack(spacing: 8) {
                 Text("Get ready…").font(.title3).foregroundStyle(Color.white.opacity(0.85))
                 Text("\(store.countdownValue)")
-                    .font(.system(size: 96, weight: .heavy))
+                    .font(.system(size: min(countdownSize, 160), weight: .heavy))
+                    .lineLimit(1).minimumScaleFactor(0.3)
                     .foregroundStyle(Color.white)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: store.countdownValue)

@@ -82,11 +82,16 @@ struct HomeView: View {
 
     // MARK: Pieces
 
+    // Decorative hero sizes scale with Dynamic Type but are capped so they never overflow.
+    @ScaledMetric(relativeTo: .largeTitle) private var heroEmojiSize: CGFloat = 72
+    @ScaledMetric(relativeTo: .largeTitle) private var heroTitleSize: CGFloat = 40
+
     private var title: some View {
         VStack(spacing: 8) {
-            Text("🐱").font(.system(size: 72))
+            Text("🐱").font(.system(size: min(heroEmojiSize, 120)))
             Text("Meowdoku")
-                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .font(.system(size: min(heroTitleSize, 64), weight: .heavy, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.5)
                 .foregroundStyle(MeowTheme.ink)
             Text("One cat per row, column & color. No two cats touch.")
                 .font(.footnote).foregroundStyle(MeowTheme.ink.opacity(0.7))

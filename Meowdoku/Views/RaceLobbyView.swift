@@ -50,12 +50,16 @@ struct RaceLobbyView: View {
 
     // MARK: Create / Join form
 
+    @ScaledMetric(relativeTo: .largeTitle) private var heroEmojiSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 64
+
     private var form: some View {
         ScrollView {
             VStack(spacing: 22) {
                 VStack(spacing: 6) {
                     Text("🐈‍⬛ 🆚 🐈")
-                        .font(.system(size: 40))
+                        .font(.system(size: min(heroEmojiSize, 72)))
+                        .lineLimit(1).minimumScaleFactor(0.5)
                     Text("Race Audie")
                         .font(.largeTitle.bold()).foregroundStyle(MeowTheme.ink)
                     Text("Same puzzle, two boards. First to place every cat wins.\nOne wrong cat and you're out.")
@@ -172,7 +176,9 @@ struct RaceLobbyView: View {
             Text("Share this code with Audie")
                 .font(.headline).foregroundStyle(MeowTheme.ink.opacity(0.85))
             Text(store.match?.code ?? "…")
-                .font(.system(size: 64, weight: .heavy, design: .monospaced))
+                .font(.system(size: min(codeSize, 96), weight: .heavy, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.3)
+                .padding(.horizontal)
                 .foregroundStyle(MeowTheme.ink)
                 .tracking(6)
             if let code = store.match?.code {
