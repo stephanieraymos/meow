@@ -68,7 +68,8 @@ struct GameCenterDashboard: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: GKGameCenterViewController, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator(dismiss: dismiss) }
 
-    final class Coordinator: NSObject, GKGameCenterControllerDelegate {
+    @MainActor
+    final class Coordinator: NSObject, @MainActor GKGameCenterControllerDelegate {
         let dismiss: DismissAction
         init(dismiss: DismissAction) { self.dismiss = dismiss }
         func gameCenterViewControllerDidFinish(_ gc: GKGameCenterViewController) { dismiss() }

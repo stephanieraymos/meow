@@ -2,6 +2,7 @@ import UIKit
 
 /// Lightweight haptic feedback, gated by the player's setting. No-ops on devices
 /// without a Taptic Engine (and in the Simulator).
+@MainActor
 enum Haptics {
     /// Kept in sync with `PlayerProfile.hapticsOn`.
     static var enabled = true
