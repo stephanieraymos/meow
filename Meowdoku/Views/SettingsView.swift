@@ -3,7 +3,7 @@ import AppShellKit
 
 /// Cat piece style, feedback toggles, and lifetime stats.
 struct SettingsView: View {
-    @ObservedObject private var profile = PlayerProfile.shared
+    private var profile = PlayerProfile.shared
     @State private var showGameCenter = false
     @State private var releaseStore = MeowSupabase.releaseStore()
     @State private var players: [MeowPlayer] = []

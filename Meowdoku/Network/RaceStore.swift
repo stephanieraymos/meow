@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 
 /// Drives an online race end to end: create/join → wait → countdown → play →
 /// finish → (optional) rematch.
@@ -7,8 +8,8 @@ import SwiftUI
 /// slow REST poll as a safety net and automatic re-sync on reconnect. Every
 /// update — from either transport — funnels through `ingest(_:)`. The winner is
 /// resolved atomically on the server (first to claim `winner` wins).
-@MainActor
-final class RaceStore: ObservableObject {
+@MainActor @Observable
+final class RaceStore {
 
     enum Phase: Equatable {
         case lobby
@@ -18,30 +19,30 @@ final class RaceStore: ObservableObject {
         case finished
     }
 
-    @Published var phase: Phase = .lobby
-    @Published var match: Match?
-    @Published var session: GameSession?
-    @Published var role: PlayerRole = .host
-    @Published var myName: String = ""
-    @Published var opponentName: String = ""
-    @Published var myAvatar: String? = nil
-    @Published var opponentAvatar: String? = nil
-    @Published var myID: String? = nil
-    @Published var opponentID: String? = nil
-    @Published var rivalryMe: Int = 0
-    @Published var rivalryOpp: Int = 0
-    @Published var opponentProgress: Int = 0
-    @Published var opponentAlive: Bool = true
-    @Published var countdownValue: Int = 3
-    @Published var iWon: Bool? = nil
-    @Published var endReason: String? = nil
-    @Published var busy = false
-    @Published var errorMessage: String?
-    @Published var rematchOffered = false
-    @Published var opponentWantsRematch = false
-    @Published var rematchError: String?
+    var phase: Phase = .lobby
+    var match: Match?
+    var session: GameSession?
+    var role: PlayerRole = .host
+    var myName: String = ""
+    var opponentName: String = ""
+    var myAvatar: String? = nil
+    var opponentAvatar: String? = nil
+    var myID: String? = nil
+    var opponentID: String? = nil
+    var rivalryMe: Int = 0
+    var rivalryOpp: Int = 0
+    var opponentProgress: Int = 0
+    var opponentAlive: Bool = true
+    var countdownValue: Int = 3
+    var iWon: Bool? = nil
+    var endReason: String? = nil
+    var busy = false
+    var errorMessage: String?
+    var rematchOffered = false
+    var opponentWantsRematch = false
+    var rematchError: String?
     /// True while my result claim is on its way to the server.
-    @Published var confirming = false
+    var confirming = false
 
     private var rematchBusy = false
     private var pendingClaim: PendingClaim?

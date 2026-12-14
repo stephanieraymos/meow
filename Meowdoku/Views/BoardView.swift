@@ -5,7 +5,7 @@ import SwiftUI
 ///  - double tap  → place / remove a cat
 ///  - drag        → paint "X" notes across empty cells
 struct BoardView: View {
-    @ObservedObject var session: GameSession
+    var session: GameSession
     var style: CatStyle = CatStyles.all[0]
     var palette: MeowPalette = MeowPalettes.classic
     var spotlight: GameSession.Cell? = nil

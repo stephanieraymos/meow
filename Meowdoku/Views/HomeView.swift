@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
-    @ObservedObject private var profile = PlayerProfile.shared
+    private var profile = PlayerProfile.shared
     @State private var difficulty: Difficulty = .normal
     @State private var route: Route?
     @State private var showTutorial = false

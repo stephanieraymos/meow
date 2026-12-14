@@ -3,7 +3,7 @@ import SwiftUI
 /// The live race screen: your board, a live opponent progress bar, the pre-game
 /// countdown, and the win/lose result.
 struct RaceGameView: View {
-    @ObservedObject var store: RaceStore
+    var store: RaceStore
 
     var body: some View {
         ZStack {
@@ -167,7 +167,7 @@ struct RaceGameView: View {
 /// Owns the race lifecycle and swaps between lobby and live game by phase.
 struct RaceContainerView: View {
     var initialCode: String? = nil
-    @StateObject private var store = RaceStore()
+    @State private var store = RaceStore()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

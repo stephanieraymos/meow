@@ -3,7 +3,7 @@ import SwiftUI
 /// Create or join a race. Once a match is created the host waits here on a shared
 /// code until the guest joins.
 struct RaceLobbyView: View {
-    @ObservedObject var store: RaceStore
+    var store: RaceStore
     var initialCode: String? = nil
     @AppStorage("meow_player_name") private var playerName: String = ""
     @AppStorage("meow_player_id") private var selectedID: String = ""

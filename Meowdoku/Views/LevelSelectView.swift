@@ -3,7 +3,7 @@ import SwiftUI
 /// The campaign map: a scrollable grid of levels showing stars earned, the next
 /// unlocked level, and locks beyond it.
 struct LevelSelectView: View {
-    @ObservedObject private var profile = PlayerProfile.shared
+    private var profile = PlayerProfile.shared
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {

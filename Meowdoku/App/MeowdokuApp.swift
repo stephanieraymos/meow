@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct MeowdokuApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @ObservedObject private var profile = PlayerProfile.shared
+    private var profile = PlayerProfile.shared
 
     init() {
         GameCenter.shared.authenticate()

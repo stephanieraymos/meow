@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 
 /// What a player has done to a cell.
 enum CellMark: Equatable {
@@ -44,20 +45,20 @@ extension String {
 /// costs a heart, and is removed — the game ends only when hearts run out. The
 /// race uses `allowedMistakes == 1`, so the first wrong cat ends it instantly and
 /// stays on the board.
-@MainActor
-final class GameSession: ObservableObject {
+@MainActor @Observable
+final class GameSession {
     let board: MeowBoard
 
-    @Published private(set) var marks: [[CellMark]]
-    @Published private(set) var correctCats: Int = 0
-    @Published private(set) var mistakes: Int = 0
-    @Published private(set) var isWon = false
-    @Published private(set) var isLost = false
-    @Published private(set) var faultCell: Cell? = nil
-    @Published private(set) var activeHint: Hint? = nil
-    @Published private(set) var hintsUsed = 0
+    private(set) var marks: [[CellMark]]
+    private(set) var correctCats: Int = 0
+    private(set) var mistakes: Int = 0
+    private(set) var isWon = false
+    private(set) var isLost = false
+    private(set) var faultCell: Cell? = nil
+    private(set) var activeHint: Hint? = nil
+    private(set) var hintsUsed = 0
     /// Bumps whenever a cat is *correctly* placed, so views can trigger a pop.
-    @Published private(set) var lastPlaced: Cell? = nil
+    private(set) var lastPlaced: Cell? = nil
 
     let allowedMistakes: Int
     /// When true, placing a correct cat auto-marks the cells it rules out.

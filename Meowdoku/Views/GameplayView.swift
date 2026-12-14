@@ -80,12 +80,12 @@ private struct GameBoardLoader: View {
 /// One board, one session. Handles play, hearts, hints, undo, timer, and result.
 private struct GameBoardScreen: View {
     let mode: GameMode
-    @ObservedObject var session: GameSession
+    var session: GameSession
     let onReplay: () -> Void
     let onNext: (() -> Void)?
     let onExit: () -> Void
 
-    @ObservedObject private var profile = PlayerProfile.shared
+    private var profile = PlayerProfile.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var recorded = false
     @State private var earnedStars = 0

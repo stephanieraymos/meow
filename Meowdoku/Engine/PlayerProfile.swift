@@ -1,10 +1,11 @@
 import SwiftUI
+import Observation
 
 /// Local, persisted player state: campaign progress, daily streak, stats, and
 /// settings. Saved to UserDefaults as JSON, and (if a player identity is chosen)
 /// mirrored to Supabase so progress survives reinstalls and syncs across devices.
-@MainActor
-final class PlayerProfile: ObservableObject {
+@MainActor @Observable
+final class PlayerProfile {
     static let shared = PlayerProfile()
 
     private struct Data: Codable {
@@ -57,9 +58,12 @@ final class PlayerProfile: ObservableObject {
         }
     }
 
-    @Published private var data: Data { didSet { persist(); Haptics.enabled = data.hapticsOn } }
+    private var data: Data { didSet { persist(); Haptics.enabled = data.hapticsOn } }
 
     private let key = "meow_profile_v1"
+    /// Bumped by `setIdentity` so views reading `playerID` / `playerName` (which live in
+    /// UserDefaults, not tracked state) refresh.
+    private var identityRevision = 0
 
     private init() {
         if let raw = UserDefaults.standard.data(forKey: key),
@@ -199,11 +203,13 @@ final class PlayerProfile: ObservableObject {
     /// lobby). Device-local, shared with the race picker via these UserDefaults
     /// keys. When set, progress mirrors to Supabase.
     var playerID: String? {
+        _ = identityRevision
         let s = UserDefaults.standard.string(forKey: "meow_player_id")
         return (s?.isEmpty ?? true) ? nil : s
     }
     var playerName: String {
-        UserDefaults.standard.string(forKey: "meow_player_name") ?? ""
+        _ = identityRevision
+        return UserDefaults.standard.string(forKey: "meow_player_name") ?? ""
     }
 
     func snapshot() -> ProgressSnapshot {
@@ -231,7 +237,7 @@ final class PlayerProfile: ObservableObject {
         data = d
     }
 
-    private lazy var progressSync = ProgressSync(
+    @ObservationIgnored private lazy var progressSync = ProgressSync(
         currentID: { [unowned self] in playerID },
         fetch: { try await MeowAPI.fetchProgress(playerId: $0) },
         merge: { [unowned self] in merge($0) },
@@ -247,7 +253,7 @@ final class PlayerProfile: ObservableObject {
     func setIdentity(id: String, name: String) {
         UserDefaults.standard.set(id, forKey: "meow_player_id")
         UserDefaults.standard.set(name, forKey: "meow_player_name")
-        objectWillChange.send()
+        identityRevision += 1
         Task { await sync() }
     }
 }

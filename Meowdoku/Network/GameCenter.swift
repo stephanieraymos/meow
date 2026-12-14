@@ -1,14 +1,15 @@
 import GameKit
 import SwiftUI
+import Observation
 
 /// Game Center integration: authentication, fastest-time leaderboards, and
 /// achievements. Submissions no-op gracefully until the matching leaderboards /
 /// achievements are created in App Store Connect, so this is safe to ship now.
-@MainActor
-final class GameCenter: ObservableObject {
+@MainActor @Observable
+final class GameCenter {
     static let shared = GameCenter()
 
-    @Published var authenticated = false
+    var authenticated = false
 
     enum Leaderboard {
         static func time(size: Int) -> String { "meow.time.\(size)" }

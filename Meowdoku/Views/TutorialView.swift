@@ -4,13 +4,13 @@ import SwiftUI
 /// place the glowing cat at each step — including the signature no-touching rule.
 struct TutorialView: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var profile = PlayerProfile.shared
-    @StateObject private var session: GameSession
+    private var profile = PlayerProfile.shared
+    @State private var session: GameSession
 
     init() {
         // A fixed, gentle 6×6 board so the guidance always lines up.
         let board = PuzzleGenerator.generate(seed: 0xC0FFEE, size: 6)
-        _session = StateObject(wrappedValue: GameSession(board: board, allowedMistakes: 99, autoMark: false))
+        _session = State(initialValue: GameSession(board: board, allowedMistakes: 99, autoMark: false))
     }
 
     /// The next cat to place: the first row (top to bottom) still missing its cat.
