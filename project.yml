@@ -75,3 +75,30 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
+  # Logic tests over the pure puzzle engine. The four engine files are compiled
+  # straight into the test bundle (no host app, no @testable), so the tests need a
+  # simulator runtime but never launch the game.
+  MeowdokuTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MeowdokuTests
+      - path: Meowdoku/Engine
+        includes:
+          - MeowBoard.swift
+          - MeowSolver.swift
+          - PuzzleGenerator.swift
+          - SeededGenerator.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stephanieraymos.meowdoku.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  Meowdoku:
+    build:
+      targets:
+        Meowdoku: all
+    test:
+      targets:
+        - MeowdokuTests

@@ -56,6 +56,9 @@ echo "▶  Marketing version ${CUR_VER} → ${NEW_VER}"
 # ---------------------------------------------------------------------------
 xcodegen generate >/dev/null
 
+echo "▶  Engine tests..."
+./scripts/test-engine.sh >/dev/null || { echo "❌ Engine tests failed (run: make test)"; exit 1; }
+
 BUILD_NUMBER=$(date +%s)
 echo "▶  Archiving (build $BUILD_NUMBER)..."
 rm -rf build
