@@ -18,6 +18,8 @@ struct ResultCard: View {
     let buttons: [ResultButton]
 
     @State private var bounce = false
+    @ScaledMetric(relativeTo: .title) private var winCatSize: CGFloat = 128
+    @ScaledMetric(relativeTo: .title) private var loseCatSize: CGFloat = 112
 
     var body: some View {
         ZStack {
@@ -30,10 +32,12 @@ struct ResultCard: View {
                         Group {
                             if won {
                                 CelebrationCat(style: PlayerProfile.shared.catStyle)
-                                    .frame(width: 128, height: 128)
+                                    .frame(width: catSize(winCatSize, in: geo.size.width),
+                                           height: catSize(winCatSize, in: geo.size.width))
                             } else {
                                 CommiserationCat(style: PlayerProfile.shared.catStyle)
-                                    .frame(width: 112, height: 112)
+                                    .frame(width: catSize(loseCatSize, in: geo.size.width),
+                                           height: catSize(loseCatSize, in: geo.size.width))
                             }
                         }
 
@@ -57,7 +61,8 @@ struct ResultCard: View {
                     }
                     .padding(28)
                     .frame(maxWidth: 360)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24))
+                    .environment(\.colorScheme, .dark)   // the card's text is white; keep the grouped fill dark in light mode too
                     .padding(24)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
@@ -66,5 +71,12 @@ struct ResultCard: View {
         }
         .transition(.opacity)
         .onAppear { bounce = true }
+    }
+
+    /// The Dynamic Type–scaled cat size, clamped to the card's inner width so it
+    /// can't overflow a narrow canvas (closed Duo, Split View).
+    private func catSize(_ scaled: CGFloat, in available: CGFloat) -> CGFloat {
+        let inner = min(360, available - 48) - 56
+        return max(64, min(scaled, inner))
     }
 }

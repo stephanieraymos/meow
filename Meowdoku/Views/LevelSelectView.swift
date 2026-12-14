@@ -4,21 +4,23 @@ import SwiftUI
 /// unlocked level, and locks beyond it.
 struct LevelSelectView: View {
     private var profile = PlayerProfile.shared
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+    // Adaptive: 4 columns at every iPhone width (361-408pt of content), more on wide canvases.
+    private let columns = [GridItem(.adaptive(minimum: 80), spacing: 12)]
+    @ScaledMetric(relativeTo: .title3) private var tileHeight: CGFloat = 62
 
     var body: some View {
         ZStack {
             MeowTheme.backdrop.ignoresSafeArea()
             ScrollView {
                 header
-                    .centeredColumn(maxWidth: 460)
+                    .centeredColumn(maxWidth: 560)
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(1...LevelCatalog.totalLevels, id: \.self) { level in
                         levelCell(level)
                     }
                 }
                 .padding()
-                .centeredColumn(maxWidth: 460)   // keeps the four columns near-square
+                .centeredColumn(maxWidth: 560)   // 4 columns on a phone, 5 once the canvas is wider
             }
         }
         .navigationTitle("Levels")
@@ -61,13 +63,13 @@ struct LevelSelectView: View {
             HStack(spacing: 1) {
                 ForEach(0..<3, id: \.self) { i in
                     Image(systemName: i < stars ? "star.fill" : "star")
-                        .font(.system(size: 8))
+                        .font(.caption2)
                         .foregroundStyle(i < stars ? .yellow : MeowTheme.ink.opacity(0.25))
                 }
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 62)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: tileHeight)
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(completed ? Color.pink.opacity(0.35)

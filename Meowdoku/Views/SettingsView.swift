@@ -9,7 +9,8 @@ struct SettingsView: View {
     @State private var players: [MeowPlayer] = []
     @State private var playersState: LoadState = .loading
     @AppStorage("meow_player_id") private var selectedID: String = ""
-    private let styleColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 5)
+    // Adaptive: 5 columns on an iPhone (up to ~410pt of content), more on wide canvases.
+    private let styleColumns = [GridItem(.adaptive(minimum: 60), spacing: 10)]
 
     private enum LoadState { case loading, loaded, failed }
 
